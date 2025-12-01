@@ -2,7 +2,7 @@ use anyhow::{anyhow, bail, Ok, Result};
 use clap::{command, Parser};
 use discover::discover;
 use lms::LmsClient;
-use log::{debug, info};
+use log::{debug, error, info};
 use mpris::start_dbus_server;
 use std::time::Duration;
 use tokio::{
@@ -85,10 +85,16 @@ async fn wait_for_player(client: &LmsClient, player_name: &str, timeout: u64) ->
             _ = &mut sleep => bail!("Player not available after {} seconds", timeout),
             players_rsp = client.get_players() =>
             {
-                if let Result::Ok(players) = players_rsp {
-                    if let Some(player) = players.into_iter().find(|player| player.name == player_name) {
-                        info!("Player {} is available", player_name);
-                        break Ok(player.playerid);
+                match players_rsp {
+                    Result::Ok(players) => {
+                        info!("Players available: {:?}", players);
+                        if let Some(player) = players.into_iter().find(|player| player.name == player_name) {
+                            info!("Player {} is available", player_name);
+                            break Ok(player.playerid);
+                        }
+                    }
+                    Result::Err(e) => {
+                        error!("Failed to fetch clients: {}", e)
                     }
                 }
             }
