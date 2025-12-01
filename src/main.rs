@@ -83,16 +83,14 @@ async fn wait_for_player(client: &LmsClient, player_name: &str, timeout: u64) ->
     loop {
         select! {
             _ = &mut sleep => bail!("Player not available after {} seconds", timeout),
-            count = client.get_player_count() =>
+            players_rsp = client.get_players() =>
             {
-                if let Result::Ok(true) = count.as_ref().map(|count| *count != 0) {
-                    let players = client.get_players().await?;
+                if let Result::Ok(players) = players_rsp {
                     if let Some(player) = players.into_iter().find(|player| player.name == player_name) {
                         info!("Player {} is available", player_name);
                         break Ok(player.playerid);
                     }
                 }
-                count.map(|_| ())?
             }
         }
     }
